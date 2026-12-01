@@ -29,6 +29,45 @@ def padronizar_municipio(nome):
     nome = " ".join(nome.split())
     return nome
 
+def classificar_cobertura(valor: float) -> str:
+    """Faixas para o Gráfico 2 (cobertura da TRIA)."""
+    if valor >= 90:
+        return "≥ 90%"
+    elif valor >= 80:
+        return "80% – 89,9%"
+    elif valor >= 50:
+        return "50% – 79,9%"
+    else:
+        return "< 50%"
+
+def classificar_inseguranca(valor: float) -> str:
+    """Faixas para o Gráfico 5 (insegurança alimentar)."""
+    if valor >= 90:
+        return "≥ 90%"
+    elif valor >= 60:
+        return "60% – 89,9%"
+    elif valor >= 40:
+        return "40% – 59,9%"
+    else:
+        return "< 40%"
+
+# Paleta e ordem do Gráfico 2
+CORES_COBERTURA = {
+    "≥ 90%":        "#1f77b4",  # azul
+    "80% – 89,9%":  "#2ca02c",  # verde
+    "50% – 79,9%":  "#FFC000",  # amarelo/dourado
+    "< 50%":        "#d62728",  # vermelho
+}
+ORDEM_COBERTURA = ["≥ 90%", "80% – 89,9%", "50% – 79,9%", "< 50%"]
+
+# Paleta e ordem do Gráfico 5
+CORES_INSEGURANCA = {
+    "≥ 90%":        "#d62728",  # vermelho
+    "60% – 89,9%":  "#FFC000",  # amarelo/dourado
+    "40% – 59,9%":  "#2ca02c",  # verde
+    "< 40%":        "#1f77b4",  # azul
+}
+ORDEM_INSEGURANCA = ["≥ 90%", "60% – 89,9%", "40% – 59,9%", "< 40%"]
 # Configuração
 
 st.set_page_config(
@@ -181,6 +220,8 @@ sem_correspondencia = (
     .sum()
 )
 
+cidades = df_tria_nacional.loc[df_tria_nacional['Total domicílios*'].isna(), 'Município'].tolist()
+
 # Preenche faltantes com a mediana
 df_tria_nacional["Total domicílios*"] = (
     df_tria_nacional["Total domicílios*"]
@@ -241,6 +282,9 @@ sem_regiao = df_tria_regional["Macro Região"].isna().sum()
 if sem_regiao > 0:
     st.warning(f"⚠️ {sem_regiao} município(s) não encontraram correspondência no arquivo de regiões.")
 
+with st.expander("Clique para ver mais detalhes"):
+    st.text("Cidades que foram adicionadas a mediana:")
+    st.text(cidades)
 # Agora df_tria_regional está completo com domicílios e regiões
 
 df_tria_regional = df_tria_regional.reset_index(drop=True)
@@ -261,17 +305,18 @@ with aba1:
     
     st.sidebar.header("Filtros")
     estado = st.sidebar.multiselect(
-        "Selecione o(s) Estado(s)",
-        options=sorted(df_tria_nacional["UF"].unique()),
-        default=sorted(df_tria_nacional["UF"].unique())
+    "Selecione o(s) Estado(s)",
+    options=sorted(df_tria_nacional["UF"].unique()),
+    default=[],                                 
+    placeholder="Selecione um ou mais estados",
     )
-    
+
     macro = st.sidebar.multiselect(
         "Selecione a(s) Macro Região(ões)",
         options=sorted(df_tria_regional["Macro Região"].unique()),
-        default=sorted(df_tria_regional["Macro Região"].unique())
-    )
-
+        default=[],
+        placeholder="Selecione uma ou mais macro regiões",
+)
     micro_disponiveis = sorted(
         df_tria_regional[
             df_tria_regional["Macro Região"].isin(macro)
@@ -415,33 +460,37 @@ with aba1:
 
     agrupado_cobertura["% de cobertura da TRIA"] = (
         agrupado_cobertura["Domicílios com a TRIA aplicada"]
-        /
-        agrupado_cobertura["Total domicílios*"]
+        / agrupado_cobertura["Total domicílios*"]
     ) * 100
+
+    agrupado_cobertura["Faixa"] = (
+    agrupado_cobertura["% de cobertura da TRIA"]
+    .apply(classificar_cobertura)
+)
 
     fig = px.bar(
         agrupado_cobertura,
         x=nivel_agrupamento2,
         y="% de cobertura da TRIA",
-        title=f"Porcentagem de cobertura da TRIA por {nivel_agrupamento2}"
+        title=f"Porcentagem de cobertura da TRIA por {nivel_agrupamento2}",
+        color="Faixa",
+        color_discrete_map=CORES_COBERTURA,
+        category_orders={"Faixa": ORDEM_COBERTURA},
     )
 
     fig.update_traces(
         texttemplate="%{y:.2f}%",
-        textposition="outside"
+        textposition="outside",
     )
 
     fig.update_layout(
         xaxis_title=nivel_agrupamento2,
-        yaxis_title="Cobertura da TRIA (%)"
+        yaxis_title="Cobertura da TRIA (%)",
+        legend_title_text="Faixa de cobertura da TRIA",
     )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
-    st.text("O '*' Representa informções retiradas diretamente do censo nacional IBGE 2022")
-    
+    st.plotly_chart(fig, use_container_width=True)
+    st.text("O '*' Representa informações retiradas diretamente do censo nacional IBGE 2022")
     # Gráfico 3
 
     st.subheader(
@@ -596,27 +645,33 @@ with aba1:
     )*100
 
     
+    agrupado_cobertura2["Faixa"] = (
+    agrupado_cobertura2["% de insegurança alimentar"]
+    .apply(classificar_inseguranca)
+)
+
     fig = px.bar(
         agrupado_cobertura2,
         x=nivel_agrupamento5,
         y="% de insegurança alimentar",
-        title=f"% {nivel_recorte2} por {nivel_agrupamento5}"
+        title=f"% {nivel_recorte2} por {nivel_agrupamento5}",
+        color="Faixa",
+        color_discrete_map=CORES_INSEGURANCA,
+        category_orders={"Faixa": ORDEM_INSEGURANCA},
     )
 
     fig.update_traces(
         texttemplate="%{y:.2f}%",
-        textposition="outside"
+        textposition="outside",
     )
 
     fig.update_layout(
         xaxis_title=nivel_agrupamento5,
-        yaxis_title="Percentual de domicílios em risco de insegurança alimentar"
+        yaxis_title="Percentual de domicílios em risco de insegurança alimentar",
+        legend_title_text="Faixa de insegurança alimentar",
     )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
+    st.plotly_chart(fig, use_container_width=True)
     
     
     # Tabela
@@ -707,29 +762,34 @@ with aba2:
         agrupado_cobertura["Total domicílios*"]
     ) * 100
 
+    agrupado_cobertura["Faixa"] = (
+    agrupado_cobertura["% de cobertura da TRIA"]
+    .apply(classificar_cobertura)
+)
+
     fig = px.bar(
         agrupado_cobertura,
         x="UF",
         y="% de cobertura da TRIA",
-        title=f"Porcentagem de cobertura da TRIA por Estado"
+        title="Porcentagem de cobertura da TRIA por Estado",
+        color="Faixa",
+        color_discrete_map=CORES_COBERTURA,
+        category_orders={"Faixa": ORDEM_COBERTURA},
     )
 
     fig.update_traces(
         texttemplate="%{y:.2f}%",
-        textposition="outside"
+        textposition="outside",
     )
 
     fig.update_layout(
         xaxis_title="UF",
-        yaxis_title="Cobertura da TRIA (%)"
+        yaxis_title="Cobertura da TRIA (%)",
+        legend_title_text="Faixa de cobertura da TRIA",
     )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
-    st.text("O '*' Representa informções retiradas diretamente do censo nacional IBGE 2022")
-
+    st.plotly_chart(fig, use_container_width=True)
+    st.text("O '*' Representa informações retiradas diretamente do censo nacional IBGE 2022")
     # Gráfico 3
     
     st.subheader("Comparação de Domicílios")
@@ -856,28 +916,33 @@ with aba2:
     )*100
 
     
+    agrupado_cobertura4["Faixa"] = (
+    agrupado_cobertura4["% de insegurança alimentar"]
+    .apply(classificar_inseguranca)
+)
+
     fig = px.bar(
         agrupado_cobertura4,
         x="UF",
         y="% de insegurança alimentar",
-        title=f"% {nivel_recorte4} por Estado"
+        title=f"% {nivel_recorte4} por Estado",
+        color="Faixa",
+        color_discrete_map=CORES_INSEGURANCA,
+        category_orders={"Faixa": ORDEM_INSEGURANCA},
     )
 
     fig.update_traces(
         texttemplate="%{y:.2f}%",
-        textposition="outside"
+        textposition="outside",
     )
 
     fig.update_layout(
         xaxis_title="UF",
-        yaxis_title="Percentual de domicílios em risco de insegurança alimentar"
+        yaxis_title="Percentual de domicílios em risco de insegurança alimentar",
+        legend_title_text="Faixa de insegurança alimentar",
     )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True
-    )
-
+    st.plotly_chart(fig, use_container_width=True)
     # Tabela
 
     st.subheader("Dados filtrados")
