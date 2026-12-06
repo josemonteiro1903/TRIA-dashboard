@@ -31,43 +31,43 @@ def padronizar_municipio(nome):
 
 def classificar_cobertura(valor: float) -> str:
     """Faixas para o Gráfico 2 (cobertura da TRIA)."""
-    if valor >= 90:
-        return "≥ 90%"
-    elif valor >= 80:
-        return "80% – 89,9%"
+    if valor >= 80:
+        return "≥ 80%"
     elif valor >= 50:
         return "50% – 79,9%"
+    elif valor >= 20:
+        return "20% – 49,9%"
     else:
-        return "< 50%"
+        return "< 20%"
 
 def classificar_inseguranca(valor: float) -> str:
     """Faixas para o Gráfico 5 (insegurança alimentar)."""
-    if valor >= 90:
-        return "≥ 90%"
-    elif valor >= 60:
-        return "60% – 89,9%"
-    elif valor >= 40:
-        return "40% – 59,9%"
+    if valor >= 70:
+        return "≥ 70%"
+    elif valor >= 50:
+        return "50% – 69,9%"
+    elif valor >= 20:
+        return "20% – 49,9%"
     else:
-        return "< 40%"
+        return "< 20%"
 
 # Paleta e ordem do Gráfico 2
 CORES_COBERTURA = {
-    "≥ 90%":        "#1f77b4",  # azul
-    "80% – 89,9%":  "#2ca02c",  # verde
-    "50% – 79,9%":  "#FFC000",  # amarelo/dourado
-    "< 50%":        "#d62728",  # vermelho
+    "≥ 80%":        "#1f77b4",  # azul
+    "50% – 79,9%":  "#2ca02c",  # verde
+    "20% – 49,9%":  "#FFC000",  # amarelo/dourado
+    "< 20%":        "#d62728",  # vermelho
 }
-ORDEM_COBERTURA = ["≥ 90%", "80% – 89,9%", "50% – 79,9%", "< 50%"]
+ORDEM_COBERTURA = ["≥ 80%", "50% – 79,9%", "20% – 49,9%", "< 20%"]
 
 # Paleta e ordem do Gráfico 5
 CORES_INSEGURANCA = {
-    "≥ 90%":        "#d62728",  # vermelho
-    "60% – 89,9%":  "#FFC000",  # amarelo/dourado
-    "40% – 59,9%":  "#2ca02c",  # verde
-    "< 40%":        "#1f77b4",  # azul
+    "≥ 70%":        "#d62728",  # vermelho
+    "50% – 69,9%":  "#FFC000",  # amarelo/dourado
+    "20% – 49,9%":  "#2ca02c",  # verde
+    "< 20%":        "#1f77b4",  # azul
 }
-ORDEM_INSEGURANCA = ["≥ 90%", "60% – 89,9%", "40% – 59,9%", "< 40%"]
+ORDEM_INSEGURANCA = ["≥ 70%", "50% – 69,9%", "20% – 49,9%", "< 20%"]
 # Configuração
 
 st.set_page_config(
