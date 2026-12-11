@@ -179,21 +179,42 @@ for col in colunas_porcentagem:
 
 # Adicionar domicilios do IBGE a TRIA
 
-# Cria chave composta MUNICÍPIO + UF no IBGE
+# Padroniza os códigos IBGE para garantir a comparação
+# IBGE nacional: utiliza os 6 primeiros dígitos dos 7 disponíveis
+df_ibge_nacional["_codigo"] = (
+    df_ibge_nacional["Código municipal"]
+    .astype(str)
+    .str.replace(r"\.0$", "", regex=True)
+    .str.strip()
+    .str.zfill(7)
+    .str[:6]
+)
+
+# TRIA: utiliza os 6 dígitos disponíveis
+df_tria_nacional["_codigo"] = (
+    df_tria_nacional["IBGE"]
+    .astype(str)
+    .str.replace(r"\.0$", "", regex=True)
+    .str.strip()
+    .str.zfill(6)
+    .str[:6]
+)
+
+# Cria chave composta UF + Código IBGE no IBGE
 df_ibge_nacional["_chave"] = (
-    df_ibge_nacional["Municípios"].apply(padronizar_municipio)
+    df_ibge_nacional["UF"].astype(str).str.upper().str.strip()
     + "|"
-    + df_ibge_nacional["UF"].astype(str).str.upper().str.strip()
+    + df_ibge_nacional["_codigo"]
 )
 
-# Cria chave composta MUNICÍPIO + UF na TRIA
+# Cria chave composta UF + Código IBGE na TRIA
 df_tria_nacional["_chave"] = (
-    df_tria_nacional["Município"].apply(padronizar_municipio)
+    df_tria_nacional["UF"].astype(str).str.upper().str.strip()
     + "|"
-    + df_tria_nacional["UF"].astype(str).str.upper().str.strip()
+    + df_tria_nacional["_codigo"]
 )
 
-# Remove duplicados do IBGE
+# Remove duplicados do IBGE pela chave composta
 df_ibge_nacional = df_ibge_nacional.drop_duplicates(subset="_chave")
 
 # Calcula mediana nacional
@@ -209,36 +230,31 @@ mapa_domicilios = dict(
 
 # Faz a correspondência
 df_tria_nacional["Total domicílios*"] = (
-    df_tria_nacional["_chave"]
-    .map(mapa_domicilios)
+    df_tria_nacional["_chave"].map(mapa_domicilios)
 )
 
 # Quantos ficaram sem correspondência
 sem_correspondencia = (
-    df_tria_nacional["Total domicílios*"]
-    .isna()
-    .sum()
+    df_tria_nacional["Total domicílios*"].isna().sum()
 )
 
-cidades = df_tria_nacional.loc[df_tria_nacional['Total domicílios*'].isna(), 'Município'].tolist()
+cidades = df_tria_nacional.loc[
+    df_tria_nacional["Total domicílios*"].isna(),
+    "Município"
+].tolist()
 
-# Preenche faltantes com a mediana
-df_tria_nacional["Total domicílios*"] = (
-    df_tria_nacional["Total domicílios*"]
-    .fillna(mediana_domicilios)
+
+# Remove chaves auxiliares
+df_tria_nacional.drop(
+    columns=["_chave", "_codigo"],
+    inplace=True
 )
 
-# Mensagem de diagnóstico
-if sem_correspondencia > 0:
-    st.warning(
-        f"⚠️ {sem_correspondencia} município(s) não encontraram "
-        f"correspondência por Município + UF e receberam a mediana "
-        f"de {mediana_domicilios:,.0f} domicílios."
-    )
+df_ibge_nacional.drop(
+    columns=["_chave", "_codigo"],
+    inplace=True
+)
 
-# Remove chave auxiliar
-df_tria_nacional.drop(columns=["_chave"], inplace=True)
-df_ibge_nacional.drop(columns=["_chave"], inplace=True)
 
 df_tria_nacional = df_tria_nacional.dropna()
 df_tria_nacional = df_tria_nacional.reset_index(drop=True)
@@ -277,14 +293,7 @@ df_tria_regional = df_tria_regional.merge(
     how="left"
 )
 
-# Verifica novamente se houve perda
-sem_regiao = df_tria_regional["Macro Região"].isna().sum()
-if sem_regiao > 0:
-    st.warning(f"⚠️ {sem_regiao} município(s) não encontraram correspondência no arquivo de regiões.")
 
-with st.expander("Clique para ver mais detalhes"):
-    st.text("Cidades que foram adicionadas a mediana:")
-    st.text(cidades)
 # Agora df_tria_regional está completo com domicílios e regiões
 
 df_tria_regional = df_tria_regional.reset_index(drop=True)
